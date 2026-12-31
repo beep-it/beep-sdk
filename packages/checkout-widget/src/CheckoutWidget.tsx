@@ -83,6 +83,7 @@ const CheckoutWidgetInner: React.FC<MerchantWidgetProps> = ({
   labels = { scanQr: 'Scan with your phone or copy address', paymentLabel: 'Beep Checkout' },
   publishableKey,
   serverUrl,
+  usdcFunding,
   assets = [],
   onPaymentSuccess,
   onPaymentError,
@@ -322,6 +323,8 @@ const CheckoutWidgetInner: React.FC<MerchantWidgetProps> = ({
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
                         <WalletConnectPanel
+                          key={paymentSetupData.referenceKey}
+                          usdcFunding={usdcFunding}
                           paymentSetupData={paymentSetupData}
                           destinationAddress={destinationAddress}
                           onPaymentComplete={handlePaymentComplete}

@@ -4,12 +4,16 @@ import { Transaction } from '@mysten/sui/transactions';
 import React, { useCallback } from 'react';
 import { useDynamicWallet } from '../hooks/useDynamicWallet';
 import { PaymentSetupData } from '../hooks/usePaymentSetup';
+import type { MerchantWidgetProps } from '../types';
 
 interface WalletConnectPanelProps {
+  usdcFunding?: MerchantWidgetProps['usdcFunding'];
   destinationAddress: string;
   paymentSetupData: PaymentSetupData;
   onPaymentComplete: (trxDigest: string) => void;
 }
+
+class NoUsdcCoinsError extends Error {}
 
 const SUI_MOVE_BEEP_PACKAGE_ID =
   '0x9ed50429ae12b4207c648d1f2f7d36b849d3a0227d8df6f45b5494c5f0a56e37';
@@ -119,7 +123,7 @@ const payToAddress = async ({
     });
 
     if (!coins.length) {
-      throw new Error('No USDC funds in your wallet');
+      throw new NoUsdcCoinsError('No USDC funds in your wallet');
     }
 
     // Create transaction
@@ -183,14 +187,17 @@ const payToAddress = async ({
  * styles to prevent CSS conflicts.
  */
 export const WalletConnectPanel: React.FC<WalletConnectPanelProps> = ({
+  usdcFunding,
   paymentSetupData,
   destinationAddress,
   onPaymentComplete,
 }) => {
   const { isConnected, walletAddress, openModal, disconnect, isLoading, primaryWallet } =
     useDynamicWallet();
+  const [emptyWallet, setEmptyWallet] = React.useState<string | null>(null);
 
   const handleMainButtonClick = useCallback(async () => {
+    setEmptyWallet(null);
     if (isConnected && walletAddress) {
       try {
         const trxDigest = await payToAddress({
@@ -202,7 +209,7 @@ export const WalletConnectPanel: React.FC<WalletConnectPanelProps> = ({
         onPaymentComplete(trxDigest);
       } catch (error) {
         console.error('[WalletConnectButton] Payment failed:', error);
-        // Error handling - for now just log, no UI feedback yet
+        if (error instanceof NoUsdcCoinsError) setEmptyWallet(walletAddress);
       }
       return;
     }
@@ -216,6 +223,7 @@ export const WalletConnectPanel: React.FC<WalletConnectPanelProps> = ({
     primaryWallet,
     destinationAddress,
     isConnected,
+    walletAddress,
     disconnect,
     onPaymentComplete,
   ]);
@@ -261,9 +269,29 @@ export const WalletConnectPanel: React.FC<WalletConnectPanelProps> = ({
       >
         {mainButtonText}
       </button>
+      {isConnected && walletAddress && emptyWallet === walletAddress && (
+        <div role="alert" style={{ maxWidth: '32ch', fontSize: '14px', textAlign: 'center' }}>
+          No USDC found in this wallet. Add USDC on Sui or switch wallets, then try again.
+          {usdcFunding === 'bitpont' && (
+            <p style={{ margin: '8px 0 0' }}>
+              <a
+                href="https://www.bitpont.com/swap/sui/sui/usdc/#swap-workspace"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Review a SUI to USDC swap on Bitpont
+              </a>{' '}
+              (Sui mainnet, new tab). Fees may apply. This does not pay the invoice.
+            </p>
+          )}
+        </div>
+      )}
       {isConnected && (
         <button
-          onClick={disconnect}
+          onClick={() => {
+            setEmptyWallet(null);
+            disconnect();
+          }}
           disabled={isLoading}
           style={{
             width: '80%',

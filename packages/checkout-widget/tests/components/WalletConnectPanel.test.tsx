@@ -263,6 +263,84 @@ describe('WalletConnectPanel', () => {
       consoleErrorSpy.mockRestore();
     });
 
+    it('explains an empty wallet without linking to a service by default', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      render(<WalletConnectPanel {...defaultProps} />);
+
+      fireEvent.click(screen.getByText(/Pay with Slush/i));
+      expect(await screen.findByRole('alert')).toHaveTextContent('No USDC found');
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(mockPrimaryWallet.signTransaction).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
+    it('offers the opted-in pair only on empty USDC and clears it on a payment retry', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      render(
+        <WalletConnectPanel
+          {...defaultProps}
+          usdcFunding="bitpont"
+          onPaymentComplete={mockOnPaymentComplete}
+        />,
+      );
+      expect(screen.queryByRole('link')).toBeNull();
+      fireEvent.click(screen.getByText(/Pay with Slush/i));
+      const link = await screen.findByRole('link', { name: /SUI to USDC swap on Bitpont/ });
+      expect(link).toHaveAttribute(
+        'href',
+        'https://www.bitpont.com/swap/sui/sui/usdc/#swap-workspace',
+      );
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(mockPrimaryWallet.signTransaction).not.toHaveBeenCalled();
+      expect(mockOnPaymentComplete).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByText(/Pay with Slush/i));
+      await waitFor(() => expect(mockOnPaymentComplete).toHaveBeenCalledWith('tx-digest-123'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      log.mockRestore();
+    });
+
+    it('hides the empty-wallet hint after switching wallets', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      const { rerender } = render(<WalletConnectPanel {...defaultProps} usdcFunding="bitpont" />);
+      fireEvent.click(screen.getByText(/Pay with Slush/i));
+      await screen.findByRole('link');
+
+      dynamicMock.useDynamicContext.mockReturnValue({
+        primaryWallet: { ...mockPrimaryWallet, address: '0x9876543210' },
+        user: { id: 'user-123' },
+        isAuthenticated: true,
+        setShowAuthFlow: mockSetShowAuthFlow,
+        handleLogOut: mockHandleLogOut,
+        showAuthFlow: false,
+      });
+      rerender(<WalletConnectPanel {...defaultProps} usdcFunding="bitpont" />);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+      log.mockRestore();
+    });
+
+    it('does not suggest funding on a failed balance lookup', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSuiClient.getCoins.mockRejectedValueOnce(new Error('No USDC funds in your wallet'));
+      render(<WalletConnectPanel {...defaultProps} usdcFunding="bitpont" />);
+
+      fireEvent.click(screen.getByText(/Pay with Slush/i));
+      await waitFor(() =>
+        expect(log).toHaveBeenCalledWith(
+          '[WalletConnectButton] Payment failed:',
+          expect.any(Error),
+        ),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+      log.mockRestore();
+    });
+
     it('handles wallet not Sui compatible error', async () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 

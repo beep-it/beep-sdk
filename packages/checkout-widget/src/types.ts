@@ -84,6 +84,9 @@ export interface MerchantWidgetProps {
    */
   serverUrl?: string;
 
+  /** Offer a manual SUI to USDC swap on Sui mainnet only when the wallet has no USDC coins. */
+  usdcFunding?: 'bitpont';
+
   /**
    * Array of assets (products/services) to purchase
    *
