@@ -117,11 +117,14 @@ const payToAddress = async ({
     }
 
     // Fetch USDC coins owned by the user
-    const { data: coins } = await suiClient.getCoins({
+    const { data: coins, hasNextPage } = await suiClient.getCoins({
       owner: primaryWallet.address,
       coinType: SUI_USDC_ADDRESS,
     });
 
+    if (!Array.isArray(coins) || (coins.length === 0 && hasNextPage !== false)) {
+      throw new Error('Unable to verify USDC coin balance');
+    }
     if (!coins.length) {
       throw new NoUsdcCoinsError('No USDC funds in your wallet');
     }

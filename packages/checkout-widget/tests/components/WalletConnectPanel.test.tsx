@@ -245,7 +245,7 @@ describe('WalletConnectPanel', () => {
     it('handles insufficient funds error', async () => {
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
-      mockSuiClient.getCoins.mockResolvedValue({ data: [] });
+      mockSuiClient.getCoins.mockResolvedValue({ data: [], hasNextPage: false });
 
       render(<WalletConnectPanel {...defaultProps} onPaymentComplete={mockOnPaymentComplete} />);
 
@@ -265,7 +265,7 @@ describe('WalletConnectPanel', () => {
 
     it('explains an empty wallet without linking to a service by default', async () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [], hasNextPage: false });
       render(<WalletConnectPanel {...defaultProps} />);
 
       fireEvent.click(screen.getByText(/Pay with Slush/i));
@@ -277,7 +277,7 @@ describe('WalletConnectPanel', () => {
 
     it('offers the opted-in pair only on empty USDC and clears it on a payment retry', async () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [], hasNextPage: false });
       render(
         <WalletConnectPanel
           {...defaultProps}
@@ -305,7 +305,7 @@ describe('WalletConnectPanel', () => {
 
     it('hides the empty-wallet hint after switching wallets', async () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [] });
+      mockSuiClient.getCoins.mockResolvedValueOnce({ data: [], hasNextPage: false });
       const { rerender } = render(<WalletConnectPanel {...defaultProps} usdcFunding="bitpont" />);
       fireEvent.click(screen.getByText(/Pay with Slush/i));
       await screen.findByRole('link');
@@ -323,6 +323,26 @@ describe('WalletConnectPanel', () => {
       expect(screen.queryByRole('link')).toBeNull();
       log.mockRestore();
     });
+
+    it.each([{ data: {} }, { data: [] }, { data: [], hasNextPage: true }])(
+      'does not suggest funding on malformed or incomplete coin data',
+      async (response) => {
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+        mockSuiClient.getCoins.mockResolvedValueOnce(response);
+        render(<WalletConnectPanel {...defaultProps} usdcFunding="bitpont" />);
+
+        fireEvent.click(screen.getByText(/Pay with Slush/i));
+        await waitFor(() =>
+          expect(log).toHaveBeenCalledWith(
+            '[WalletConnectButton] Payment failed:',
+            expect.any(Error),
+          ),
+        );
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+        log.mockRestore();
+      },
+    );
 
     it('does not suggest funding on a failed balance lookup', async () => {
       const log = jest.spyOn(console, 'error').mockImplementation(() => {});
