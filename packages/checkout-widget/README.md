@@ -82,6 +82,7 @@ const assets = [
 | `labels.paymentLabel` | `string`                                        | ❌       | Label displayed in SUI wallets (default: "Beep Checkout") |
 | `assets`              | `(BeepPurchaseAsset \| CreateProductPayload)[]` | ✅       | Items to purchase                                                |
 | `serverUrl`           | `string`                                        | ❌       | Custom BEEP server URL (defaults to production)                  |
+| `usdcFunding`         | `'bitpont'`                                     | ❌       | Optional swap link for empty USDC wallets on Sui mainnet        |
 
 ### Asset Props
 
@@ -102,6 +103,12 @@ const assets = [
 | `price`       | `string` | ✅       | Price in decimal format (e.g., "25.50") |
 | `quantity`    | `number` | ❌       | Number of items (default: 1)            |
 | `description` | `string` | ❌       | Product description                     |
+
+## Helping a customer with no USDC
+
+If the connected wallet has no USDC coins, the checkout asks the customer to add USDC on Sui or switch wallets. No external link appears by default.
+
+For Sui mainnet checkouts, set `usdcFunding="bitpont"` on `CheckoutWidget` to offer a [SUI to USDC swap preview](https://www.bitpont.com/swap/sui/sui/usdc/#swap-workspace) in this state. The link opens a separate tab only when clicked. The widget passes no wallet address, invoice reference, amount or merchant key to Bitpont. The customer reviews any swap and fees separately, then returns to the checkout to retry payment.
 
 ## Features
 
